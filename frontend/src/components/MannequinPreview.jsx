@@ -39,6 +39,31 @@ const POSE_TRANSFORMS = {
   },
 };
 
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+function interpolatePose(motionKeyframes, progress, fallbackPreset) {
+  if (!motionKeyframes || typeof progress !== 'number') {
+    return POSE_TRANSFORMS[fallbackPreset] || POSE_TRANSFORMS.opening;
+  }
+
+  const clamped = Math.max(0, Math.min(1, progress));
+  const { start, mid, end } = motionKeyframes;
+
+  const from = clamped <= 0.5 ? start : mid;
+  const to = clamped <= 0.5 ? mid : end;
+  const localT = clamped <= 0.5 ? clamped * 2 : (clamped - 0.5) * 2;
+
+  return {
+    torsoRotate: lerp(from.torsoRotate, to.torsoRotate, localT),
+    leftArmRotate: lerp(from.leftArmRotate, to.leftArmRotate, localT),
+    rightArmRotate: lerp(from.rightArmRotate, to.rightArmRotate, localT),
+    leftLegRotate: lerp(from.leftLegRotate, to.leftLegRotate, localT),
+    rightLegRotate: lerp(from.rightLegRotate, to.rightLegRotate, localT),
+  };
+}
+
 function getAngleLabel(angle) {
   const norm = ((angle % 360) + 360) % 360;
   if (norm >= 315 || norm < 45) return `Front · ${norm}°`;
@@ -49,6 +74,8 @@ function getAngleLabel(angle) {
 
 export default function MannequinPreview({
   posePreset = 'opening',
+  motionKeyframes = null,
+  stepProgress = null,
   angle = 0,
   onAngleChange,
   isMirrored = false,
@@ -60,10 +87,9 @@ export default function MannequinPreview({
   const dragStartRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
 
-  const pose = POSE_TRANSFORMS[posePreset] || POSE_TRANSFORMS.opening;
+  const pose = interpolatePose(motionKeyframes, stepProgress, posePreset);
   const normAngle = ((angle % 360) + 360) % 360;
   const radians = (normAngle * Math.PI) / 180;
-  // Project horizontal width smoothly as user orbits around 360 degrees
   const cosine = Math.cos(radians);
   const depthScaleX = Math.max(0.42, Math.abs(cosine));
   const isBackView = normAngle > 90 && normAngle < 270;
@@ -125,7 +151,6 @@ export default function MannequinPreview({
           isMirrored ? ', mirrored' : ''
         }`}
       >
-        {/* Floor Perspective Orbit Ring */}
         <div className="mannequin-stage__floor-ring" aria-hidden="true">
           <span
             className="mannequin-stage__orbit-marker"
@@ -135,7 +160,6 @@ export default function MannequinPreview({
           />
         </div>
 
-        {/* Sculptural Faceless Neutral Mannequin Silhouette (Inspired by Reference Page 4) */}
         <div
           className="mannequin-figure-wrap"
           style={{
@@ -147,7 +171,6 @@ export default function MannequinPreview({
             className={`mannequin-svg ${isBackView ? 'is-back-view' : ''}`}
             aria-hidden="true"
           >
-            {/* Torso & Head Group */}
             <g
               className="mannequin-limb"
               style={{
@@ -155,23 +178,16 @@ export default function MannequinPreview({
                 transformOrigin: '110px 175px',
               }}
             >
-              {/* Faceless Sculpted Head */}
               <ellipse cx="110" cy="48" rx="18" ry="22" className="mannequin-fill" />
-              {/* Neck */}
               <rect x="103" y="67" width="14" height="14" rx="6" className="mannequin-fill" />
 
-              {/* Upper & Lower Torso */}
               <path
                 d="M78 86 C78 79, 142 79, 142 86 L133 166 C132 175, 88 175, 87 166 Z"
                 className={`mannequin-fill ${
                   highlightJoint === 'shoulders' || highlightJoint === 'hips' ? 'is-highlighted' : ''
                 }`}
               />
-              {/* Subtle Sculptural Contour Line */}
-              <path
-                d="M110 86 L110 164"
-                className="mannequin-seam"
-              />
+              <path d="M110 86 L110 164" className="mannequin-seam" />
 
               {/* Left Arm */}
               <g
@@ -269,12 +285,11 @@ export default function MannequinPreview({
         <div className="mannequin-stage__hint">
           <span>{caption}</span>
           <span className="mannequin-stage__placeholder-tag">
-            Phase 1 figure preview · 3D Three.js model in Phase 3
+            Phase 2 figure preview · 3D Three.js model in Phase 3
           </span>
         </div>
       </div>
 
-      {/* Quick Angle Presets for Accessibility & Mobile Tap */}
       {onAngleChange && (
         <div className="mannequin-stage__angles" role="group" aria-label="Quick viewing angles">
           {[

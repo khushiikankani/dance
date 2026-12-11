@@ -1,6 +1,7 @@
 import PlaceholderNotice from '../components/PlaceholderNotice';
 import { ROUTES, useDanceSession } from '../context/DanceSessionContext';
 import { EXPERIENCE_LEVELS } from '../data/placeholderDance';
+import { formatDuration } from '../utils/videoValidation';
 import './ExperiencePage.css';
 
 export default function ExperiencePage() {
@@ -17,11 +18,17 @@ export default function ExperiencePage() {
     setPlaybackSpeed(level.defaultSpeed);
   };
 
-  const sourceLabel = videoSource
-    ? videoSource.type === 'url'
-      ? `${videoSource.platform} link ready`
-      : videoSource.fileName
-    : 'Sample placeholder routine';
+  let sourceLabel = 'Sample placeholder routine';
+  if (videoSource?.type === 'url') {
+    sourceLabel = videoSource.videoId
+      ? `${videoSource.linkKind} (${videoSource.videoId})`
+      : `${videoSource.platform} link ready`;
+  } else if (videoSource?.type === 'file') {
+    const dur = formatDuration(videoSource.durationSec);
+    sourceLabel = dur ? `${videoSource.fileName} (${dur})` : videoSource.fileName;
+  } else if (videoSource?.fileName) {
+    sourceLabel = videoSource.fileName;
+  }
 
   return (
     <section className="experience-page" aria-labelledby="experience-heading">
@@ -93,8 +100,8 @@ export default function ExperiencePage() {
       <div className="experience-footer">
         <PlaceholderNotice
           tone="editorial"
-          label="Phase 1 UI"
-          detail="Difficulty level dynamically adapts the placeholder step cues on the next page."
+          label="Phase 2 UI"
+          detail="Beginner adds count-by-count breakdowns; Intermediate groups phrases; Advanced keeps full detail."
         />
       </div>
     </section>

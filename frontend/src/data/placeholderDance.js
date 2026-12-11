@@ -1,10 +1,9 @@
 /**
- * Phase 1 Placeholder Dance Data
+ * Phase 2 Placeholder Dance Data
  *
- * IMPORTANT: No AI video processing or pose extraction happens in Phase 1.
- * These steps, difficulty notes, and practice feedback examples are structured
- * placeholders demonstrating how the 5-page Unrehearsed workflow behaves until
- * MediaPipe pose extraction & motion retargeting are integrated in Phases 3-4.
+ * IMPORTANT: Real AI video-to-pose extraction and segmentation are built in Phase 4.
+ * These steps add time-interpolated keyframes and level-specific pedagogical cues
+ * so Phase 2 step navigation, timeline scrubbing, speed, and mirroring work smoothly.
  */
 
 export const SPEED_OPTIONS = [0.25, 0.5, 1, 2];
@@ -46,6 +45,17 @@ export const PLACEHOLDER_STEPS = [
     durationSec: 4,
     posePreset: 'opening',
     focusJoint: 'hips',
+    phraseGroup: 'Phrase A · Grounding & Sweep (connects into Step 2)',
+    advancedAccent: 'Initiate from the left hip pocket with a relaxed collar and crisp toe release.',
+    subCounts: [
+      'Count 1–2: Place feet hip-width apart and soften both knees.',
+      'Count 3–4: Shift weight smoothly onto your left foot while extending the right toe.',
+    ],
+    motionKeyframes: {
+      start: { torsoRotate: 0, leftArmRotate: 8, rightArmRotate: -8, leftLegRotate: 2, rightLegRotate: -2 },
+      mid: { torsoRotate: -5, leftArmRotate: 16, rightArmRotate: -18, leftLegRotate: 5, rightLegRotate: -12 },
+      end: { torsoRotate: -3, leftArmRotate: 14, rightArmRotate: -14, leftLegRotate: 4, rightLegRotate: -10 },
+    },
     guidance: {
       beginner:
         'Stand with feet hip-width apart, knees soft. Shift your weight gently onto your left foot while keeping your chest lifted and shoulders relaxed.',
@@ -64,6 +74,17 @@ export const PLACEHOLDER_STEPS = [
     durationSec: 4,
     posePreset: 'cross-sweep',
     focusJoint: 'right-arm',
+    phraseGroup: 'Phrase A · Grounding & Sweep (prepares Step 3 pivot)',
+    advancedAccent: 'Lead the arc from the right elbow; avoid twisting the pelvis past 15°.',
+    subCounts: [
+      'Count 1–2: Step your right foot smoothly across in front of your left ankle.',
+      'Count 3–4: Sweep your right arm upward in a calm arc to shoulder height.',
+    ],
+    motionKeyframes: {
+      start: { torsoRotate: -3, leftArmRotate: 14, rightArmRotate: -14, leftLegRotate: 4, rightLegRotate: -10 },
+      mid: { torsoRotate: 4, leftArmRotate: 20, rightArmRotate: -58, leftLegRotate: -4, rightLegRotate: 14 },
+      end: { torsoRotate: 7, leftArmRotate: 24, rightArmRotate: -82, leftLegRotate: -7, rightLegRotate: 20 },
+    },
     guidance: {
       beginner:
         'Step your right foot across in front of your left. At the same time, raise your right arm in a smooth arc to shoulder height.',
@@ -82,6 +103,17 @@ export const PLACEHOLDER_STEPS = [
     durationSec: 4,
     posePreset: 'pivot-reach',
     focusJoint: 'left-arm',
+    phraseGroup: 'Phrase B · Pivot & Level Change (flows into Step 4 drop)',
+    advancedAccent: 'Spot your focal point before the quarter whip; decelerate the wrist cleanly.',
+    subCounts: [
+      'Count 1–2: Turn a quarter-turn right on the balls of both feet.',
+      'Count 3–4: Lift your left arm overhead while keeping your right hand steady near your waist.',
+    ],
+    motionKeyframes: {
+      start: { torsoRotate: 7, leftArmRotate: 24, rightArmRotate: -82, leftLegRotate: -7, rightLegRotate: 20 },
+      mid: { torsoRotate: -4, leftArmRotate: -92, rightArmRotate: 14, leftLegRotate: 8, rightLegRotate: -10 },
+      end: { torsoRotate: -8, leftArmRotate: -142, rightArmRotate: 26, leftLegRotate: 11, rightLegRotate: -15 },
+    },
     guidance: {
       beginner:
         'Pivot slowly a quarter-turn toward the right on the balls of your feet. Lift your left arm upward while keeping your right hand near your waist.',
@@ -100,6 +132,17 @@ export const PLACEHOLDER_STEPS = [
     durationSec: 4,
     posePreset: 'low-extension',
     focusJoint: 'knees',
+    phraseGroup: 'Phrase B · Pivot & Level Change (gathers into Step 5 finish)',
+    advancedAccent: 'Keep torso stacked directly over the supporting heel as the right leg extends.',
+    subCounts: [
+      'Count 1–2: Bend both knees slightly while keeping your back tall.',
+      'Count 3–4: Extend your right leg out to the side and tap the floor lightly.',
+    ],
+    motionKeyframes: {
+      start: { torsoRotate: -8, leftArmRotate: -142, rightArmRotate: 26, leftLegRotate: 11, rightLegRotate: -15 },
+      mid: { torsoRotate: 3, leftArmRotate: 32, rightArmRotate: -34, leftLegRotate: 14, rightLegRotate: -26 },
+      end: { torsoRotate: 6, leftArmRotate: 46, rightArmRotate: -50, leftLegRotate: 17, rightLegRotate: -38 },
+    },
     guidance: {
       beginner:
         'Bend both knees slightly into a comfortable stance and extend your right leg out to the side, tapping the floor lightly.',
@@ -118,6 +161,17 @@ export const PLACEHOLDER_STEPS = [
     durationSec: 4,
     posePreset: 'finish-hold',
     focusJoint: 'shoulders',
+    phraseGroup: 'Phrase C · Closing Silhouette',
+    advancedAccent: 'Draw the heel cleanly through center and lock shoulders without stiffness.',
+    subCounts: [
+      'Count 1–2: Draw your extended right foot calmly back toward center.',
+      'Count 3–4: Square your shoulders forward and lower both arms cleanly.',
+    ],
+    motionKeyframes: {
+      start: { torsoRotate: 6, leftArmRotate: 46, rightArmRotate: -50, leftLegRotate: 17, rightLegRotate: -38 },
+      mid: { torsoRotate: 2, leftArmRotate: 22, rightArmRotate: -22, leftLegRotate: 6, rightLegRotate: -10 },
+      end: { torsoRotate: 0, leftArmRotate: 10, rightArmRotate: -10, leftLegRotate: 2, rightLegRotate: -2 },
+    },
     guidance: {
       beginner:
         'Bring your feet back together calmly, turn forward to face the center, and lower both arms cleanly to your sides.',

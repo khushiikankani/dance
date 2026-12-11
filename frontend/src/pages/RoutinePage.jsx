@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import MannequinPreview from '../components/MannequinPreview';
 import PlaceholderNotice from '../components/PlaceholderNotice';
 import { ROUTES, useDanceSession } from '../context/DanceSessionContext';
@@ -32,7 +32,7 @@ export default function RoutinePage() {
 
   useEffect(() => {
     if (!isPlaying) return undefined;
-    const tickMs = 100;
+    const tickMs = 50;
     const interval = setInterval(() => {
       setElapsed((prev) => {
         const next = prev + (tickMs / 1000) * playbackSpeed;
@@ -45,6 +45,36 @@ export default function RoutinePage() {
     }, tickMs);
     return () => clearInterval(interval);
   }, [isPlaying, playbackSpeed, totalDuration]);
+
+  const handleTogglePlay = useCallback(() => {
+    if (elapsed >= totalDuration) {
+      setElapsed(0);
+    }
+    setIsPlaying((prev) => !prev);
+  }, [elapsed, totalDuration]);
+
+  const handleRestart = useCallback(() => {
+    setElapsed(0);
+    setIsPlaying(true);
+  }, []);
+
+  useEffect(() => {
+    if (!allStepsCompleted) return undefined;
+    const onKeyDown = (e) => {
+      const tag = e.target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        handleTogglePlay();
+      } else if (e.key.toLowerCase() === 'r') {
+        handleRestart();
+      } else if (e.key.toLowerCase() === 'm') {
+        setIsMirrored((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [allStepsCompleted, handleRestart, handleTogglePlay, setIsMirrored]);
 
   if (!allStepsCompleted) {
     return (
@@ -74,19 +104,11 @@ export default function RoutinePage() {
 
   const activeStep =
     steps.find((s) => elapsed >= s.startSec && elapsed < s.endSec) || steps[steps.length - 1];
+  const stepLocalProgress = Math.max(
+    0,
+    Math.min(1, (elapsed - activeStep.startSec) / activeStep.durationSec)
+  );
   const progressPercent = Math.min(100, Math.round((elapsed / totalDuration) * 100));
-
-  const handleTogglePlay = () => {
-    if (elapsed >= totalDuration) {
-      setElapsed(0);
-    }
-    setIsPlaying((prev) => !prev);
-  };
-
-  const handleRestart = () => {
-    setElapsed(0);
-    setIsPlaying(true);
-  };
 
   const handleReviseStep = (idx) => {
     setIsPlaying(false);
@@ -118,6 +140,8 @@ export default function RoutinePage() {
         <div className="routine-stage-col">
           <MannequinPreview
             posePreset={activeStep.posePreset}
+            motionKeyframes={activeStep.motionKeyframes}
+            stepProgress={stepLocalProgress}
             angle={figureAngle}
             onAngleChange={setFigureAngle}
             isMirrored={isMirrored}
@@ -144,19 +168,27 @@ export default function RoutinePage() {
               Now demonstrating: <strong>Step {activeStep.number}</strong> — {activeStep.title}
             </p>
 
-            {/* Continuous timeline segmented across steps */}
+            {/* Scrubbable continuous timeline segmented across steps */}
             <div className="timeline-block">
-              <div
-                className="timeline-track"
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={progressPercent}
-                aria-label="Full routine playback progress"
-              >
-                <div
-                  className="timeline-track__fill"
-                  style={{ width: `${progressPercent}%` }}
+              <div className="timeline-scrubber-wrap">
+                <div className="timeline-track" aria-hidden="true">
+                  <div
+                    className="timeline-track__fill"
+                    style={{ width: `${progressPercent}%` }}
+                  />
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={totalDuration}
+                  step={0.05}
+                  value={elapsed}
+                  aria-label="Scrub through full routine"
+                  className="timeline-scrubber"
+                  onChange={(e) => {
+                    setIsPlaying(false);
+                    setElapsed(Number(e.target.value));
+                  }}
                 />
               </div>
 
@@ -242,8 +274,8 @@ export default function RoutinePage() {
 
           <PlaceholderNotice
             tone="studio"
-            label="Phase 1 UI"
-            detail="Continuous stitched motion & 3D skeletal retargeting connect in Phases 3–4."
+            label="Phase 2 UI"
+            detail="Continuous timeline scrubbing and interpolated figure transitions are active; 3D skeletal retargeting connects in Phases 3–4."
           />
         </div>
       </div>

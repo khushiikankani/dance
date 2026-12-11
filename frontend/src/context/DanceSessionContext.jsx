@@ -1,7 +1,8 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { EXPERIENCE_LEVELS, PLACEHOLDER_STEPS } from '../data/placeholderDance';
 
 const DanceSessionContext = createContext(null);
+const SESSION_STORAGE_KEY = 'unrehearsed_session_v1';
 
 export const ROUTES = {
   HOME: '/',
@@ -17,25 +18,48 @@ function parseRouteFromHash() {
   return valid.includes(raw) ? raw : ROUTES.HOME;
 }
 
+function readStoredSession() {
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
 export function DanceSessionProvider({ children }) {
+  const stored = useMemo(() => readStoredSession(), []);
   const [route, setRoute] = useState(() => parseRouteFromHash());
 
-  // Video source chosen on Page 1
-  const [videoSource, setVideoSource] = useState(null);
-  // shape: { type: 'url' | 'file', url?: string, platform?: string, fileName?: string, fileSize?: number, objectUrl?: string }
+  // Video source chosen on Page 1 (blob URLs stay in-memory only)
+  const [videoSource, setVideoSource] = useState(() =>
+    stored.videoSource && stored.videoSource.type !== 'file' ? stored.videoSource : null
+  );
 
   // Experience level chosen on Page 2
-  const [experienceLevel, setExperienceLevel] = useState('beginner');
+  const [experienceLevel, setExperienceLevel] = useState(
+    () => stored.experienceLevel || 'beginner'
+  );
 
   // Learning state on Page 3
-  const [currentStepIndex, setCurrentStepIndex] = useState(0);
-  const [completedStepIds, setCompletedStepIds] = useState([]);
-  const [playbackSpeed, setPlaybackSpeed] = useState(1);
-  const [isMirrored, setIsMirrored] = useState(false);
-  const [figureAngle, setFigureAngle] = useState(0); // 0 - 359 degrees placeholder orbit
+  const [currentStepIndex, setCurrentStepIndex] = useState(
+    () => (typeof stored.currentStepIndex === 'number' ? stored.currentStepIndex : 0)
+  );
+  const [completedStepIds, setCompletedStepIds] = useState(
+    () => (Array.isArray(stored.completedStepIds) ? stored.completedStepIds : [])
+  );
+  const [playbackSpeed, setPlaybackSpeed] = useState(
+    () => (typeof stored.playbackSpeed === 'number' ? stored.playbackSpeed : 1)
+  );
+  const [isMirrored, setIsMirrored] = useState(() => Boolean(stored.isMirrored));
+  const [figureAngle, setFigureAngle] = useState(
+    () => (typeof stored.figureAngle === 'number' ? stored.figureAngle : 0)
+  );
 
   // Practice state on Page 4
-  const [practiceCompleted, setPracticeCompleted] = useState(false);
+  const [practiceCompleted, setPracticeCompleted] = useState(() =>
+    Boolean(stored.practiceCompleted)
+  );
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -44,6 +68,38 @@ export function DanceSessionProvider({ children }) {
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
+
+  // Persist non-binary session state in sessionStorage
+  useEffect(() => {
+    try {
+      const serializableVideo =
+        videoSource && videoSource.type !== 'file' ? videoSource : null;
+      window.sessionStorage.setItem(
+        SESSION_STORAGE_KEY,
+        JSON.stringify({
+          videoSource: serializableVideo,
+          experienceLevel,
+          currentStepIndex,
+          completedStepIds,
+          playbackSpeed,
+          isMirrored,
+          figureAngle,
+          practiceCompleted,
+        })
+      );
+    } catch {
+      // Ignore storage quota errors gracefully
+    }
+  }, [
+    videoSource,
+    experienceLevel,
+    currentStepIndex,
+    completedStepIds,
+    playbackSpeed,
+    isMirrored,
+    figureAngle,
+    practiceCompleted,
+  ]);
 
   // Revoke object URL when replaced or unmounted
   useEffect(() => {
@@ -54,34 +110,37 @@ export function DanceSessionProvider({ children }) {
     };
   }, [videoSource]);
 
-  const navigate = (nextRoute) => {
+  const navigate = useCallback((nextRoute) => {
     if (window.location.hash !== `#${nextRoute}`) {
       window.location.hash = nextRoute;
     }
     setRoute(nextRoute);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, []);
 
-  const selectVideoSource = (nextSource) => {
+  const selectVideoSource = useCallback((nextSource) => {
     setVideoSource((prev) => {
       if (prev?.objectUrl && prev.objectUrl !== nextSource?.objectUrl) {
         URL.revokeObjectURL(prev.objectUrl);
       }
       return nextSource;
     });
-    // Reset step progress when a new dance source is chosen
     setCompletedStepIds([]);
     setCurrentStepIndex(0);
     setPracticeCompleted(false);
-  };
+  }, []);
 
-  const markStepCompleted = (stepId) => {
+  const updateVideoMetadata = useCallback((metadata) => {
+    setVideoSource((prev) => (prev ? { ...prev, ...metadata } : prev));
+  }, []);
+
+  const markStepCompleted = useCallback((stepId) => {
     setCompletedStepIds((prev) => (prev.includes(stepId) ? prev : [...prev, stepId]));
-  };
+  }, []);
 
-  const markAllStepsCompleted = () => {
+  const markAllStepsCompleted = useCallback(() => {
     setCompletedStepIds(PLACEHOLDER_STEPS.map((s) => s.id));
-  };
+  }, []);
 
   const allStepsCompleted = completedStepIds.length >= PLACEHOLDER_STEPS.length;
 
@@ -95,6 +154,7 @@ export function DanceSessionProvider({ children }) {
     navigate,
     videoSource,
     selectVideoSource,
+    updateVideoMetadata,
     experienceLevel,
     setExperienceLevel,
     selectedLevelMeta,

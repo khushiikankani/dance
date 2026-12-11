@@ -1,34 +1,16 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import PlaceholderNotice from '../components/PlaceholderNotice';
 import { ROUTES, useDanceSession } from '../context/DanceSessionContext';
+import {
+  formatDuration,
+  formatFileSize,
+  parseDanceVideoUrl,
+  validateLocalVideoFile,
+} from '../utils/videoValidation';
 import './HomePage.css';
 
-const ACCEPTED_EXTENSIONS = ['.mp4', '.mov', '.webm'];
-
-function detectSupportedPlatform(rawUrl) {
-  try {
-    const parsed = new URL(rawUrl.trim());
-    const host = parsed.hostname.toLowerCase();
-    if (host.includes('youtube.com') || host.includes('youtu.be')) {
-      return 'YouTube';
-    }
-    if (host.includes('instagram.com')) {
-      return 'Instagram';
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function formatFileSize(bytes) {
-  if (!bytes) return '';
-  const mb = bytes / (1024 * 1024);
-  return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
-}
-
 export default function HomePage() {
-  const { videoSource, selectVideoSource, navigate } = useDanceSession();
+  const { videoSource, selectVideoSource, updateVideoMetadata, navigate } = useDanceSession();
   const fileInputRef = useRef(null);
 
   const [linkInput, setLinkInput] = useState(
@@ -36,6 +18,12 @@ export default function HomePage() {
   );
   const [errorMessage, setErrorMessage] = useState('');
   const [isDraggingOver, setIsDraggingOver] = useState(false);
+
+  const detectedUrlInfo = useMemo(() => {
+    const trimmed = linkInput.trim();
+    if (!trimmed) return null;
+    return parseDanceVideoUrl(trimmed);
+  }, [linkInput]);
 
   const handleLinkSubmit = (e) => {
     e.preventDefault();
@@ -45,17 +33,28 @@ export default function HomePage() {
       setErrorMessage('Please paste a YouTube or Instagram link, or drop a video below.');
       return;
     }
-    const platform = detectSupportedPlatform(trimmed);
-    if (!platform) {
+
+    const parsed = parseDanceVideoUrl(trimmed);
+    if (!parsed) {
       setErrorMessage(
-        'Only YouTube or Instagram links are supported here. For other clips, please upload your MP4 or MOV video below.'
+        'Only YouTube or Instagram video URLs are supported here. For other videos, please upload your MP4 or MOV file below.'
       );
       return;
     }
+
+    if (parsed.incomplete) {
+      setErrorMessage(
+        `Please paste a specific ${parsed.platform} video or Reel link (e.g. a /watch, /shorts, or /reel URL), or upload the video file directly.`
+      );
+      return;
+    }
+
     selectVideoSource({
       type: 'url',
-      url: trimmed,
-      platform,
+      url: parsed.normalizedUrl,
+      platform: parsed.platform,
+      linkKind: parsed.linkKind,
+      videoId: parsed.videoId,
     });
     navigate(ROUTES.EXPERIENCE);
   };
@@ -64,12 +63,9 @@ export default function HomePage() {
     setErrorMessage('');
     if (!file) return;
 
-    const lowerName = file.name.toLowerCase();
-    const isVideoMime = file.type.startsWith('video/');
-    const hasValidExt = ACCEPTED_EXTENSIONS.some((ext) => lowerName.endsWith(ext));
-
-    if (!isVideoMime && !hasValidExt) {
-      setErrorMessage('Please select a valid video file (MP4, MOV, or WebM).');
+    const validation = validateLocalVideoFile(file);
+    if (!validation.valid) {
+      setErrorMessage(validation.error);
       return;
     }
 
@@ -80,7 +76,18 @@ export default function HomePage() {
       fileSize: file.size,
       fileType: file.type || 'video/mp4',
       objectUrl,
+      durationSec: null,
+      dimensions: null,
     });
+  };
+
+  const handleVideoMetadataLoaded = (e) => {
+    const vid = e.currentTarget;
+    if (!vid) return;
+    const durationSec = Number.isFinite(vid.duration) ? vid.duration : null;
+    const dimensions =
+      vid.videoWidth && vid.videoHeight ? `${vid.videoWidth}×${vid.videoHeight}` : null;
+    updateVideoMetadata({ durationSec, dimensions });
   };
 
   const handleDrop = (e) => {
@@ -108,40 +115,16 @@ export default function HomePage() {
     navigate(ROUTES.EXPERIENCE);
   };
 
+  const fileMetaParts = [
+    formatFileSize(videoSource?.fileSize),
+    formatDuration(videoSource?.durationSec),
+    videoSource?.dimensions,
+  ].filter(Boolean);
+
   return (
     <section className="home-page" aria-labelledby="hero-heading">
       <div className="home-card">
-        {/* Subtle fine-line botanical stem accent */}
-        <div className="home-card__botanical" aria-hidden="true">
-          <svg viewBox="0 0 120 26" className="botanical-divider">
-            <path
-              d="M6 13 H46 M74 13 H114"
-              stroke="currentColor"
-              strokeWidth="1"
-              fill="none"
-            />
-            <path
-              d="M60 4 C64 9, 64 17, 60 22 C56 17, 56 9, 60 4 Z"
-              stroke="currentColor"
-              strokeWidth="1.2"
-              fill="none"
-            />
-            <path
-              d="M52 13 C55 9, 58 9, 60 13 C58 17, 55 17, 52 13 Z"
-              stroke="currentColor"
-              strokeWidth="1.1"
-              fill="none"
-            />
-            <path
-              d="M68 13 C65 9, 62 9, 60 13 C62 17, 65 17, 68 13 Z"
-              stroke="currentColor"
-              strokeWidth="1.1"
-              fill="none"
-            />
-          </svg>
-        </div>
-
-        <p className="home-card__eyebrow">Unrehearsed · AI Dance Studio</p>
+        <p className="home-card__eyebrow">Unrehearsed</p>
         <h1 id="hero-heading" className="home-card__title">
           Shall We Dance?
         </h1>
@@ -170,6 +153,13 @@ export default function HomePage() {
               Continue
             </button>
           </div>
+
+          {detectedUrlInfo && !detectedUrlInfo.incomplete && (
+            <p className="link-form__detected" aria-live="polite">
+              Detected: <strong>{detectedUrlInfo.linkKind}</strong> · Private or restricted links
+              may require manual upload once backend processing connects.
+            </p>
+          )}
         </form>
 
         {/* Option 2: Smaller "or drop a video" upload control */}
@@ -208,6 +198,7 @@ export default function HomePage() {
                     src={videoSource.objectUrl}
                     controls
                     playsInline
+                    onLoadedMetadata={handleVideoMetadataLoaded}
                     className="selected-video__player"
                   />
                 </div>
@@ -215,7 +206,8 @@ export default function HomePage() {
                   <div>
                     <p className="selected-video__name">{videoSource.fileName}</p>
                     <p className="selected-video__meta">
-                      {formatFileSize(videoSource.fileSize)} · Ready to continue
+                      {fileMetaParts.length > 0 ? `${fileMetaParts.join(' · ')} · ` : ''}
+                      Ready to continue
                     </p>
                   </div>
                   <div className="selected-video__actions">
@@ -256,8 +248,8 @@ export default function HomePage() {
         <div className="home-card__footer">
           <PlaceholderNotice
             tone="editorial"
-            label="Phase 1 UI"
-            detail="File preview & URL validation work live. AI pose extraction connects in Phase 4."
+            label="Phase 2 UI"
+            detail="File preview, video metadata, and URL parsing work live. AI pose extraction connects in Phase 4."
           />
           <button
             type="button"

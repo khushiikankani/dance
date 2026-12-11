@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import MannequinPreview from '../components/MannequinPreview';
 import PlaceholderNotice from '../components/PlaceholderNotice';
 import { ROUTES, useDanceSession } from '../context/DanceSessionContext';
@@ -35,15 +35,13 @@ export default function LearnPage() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [stepElapsed, setStepElapsed] = useState(0);
 
-  // Reset elapsed time when switching steps
   useEffect(() => {
     setStepElapsed(0);
   }, [currentStepIndex]);
 
-  // Step playback timer scaled by selected speed (0.25x, 0.5x, 1x, 2x)
   useEffect(() => {
     if (!isPlaying) return undefined;
-    const tickMs = 100;
+    const tickMs = 50;
     const interval = setInterval(() => {
       setStepElapsed((prev) => {
         const next = prev + (tickMs / 1000) * playbackSpeed;
@@ -58,43 +56,65 @@ export default function LearnPage() {
     return () => clearInterval(interval);
   }, [isPlaying, playbackSpeed, currentStep, markStepCompleted]);
 
-  const progressPercent = Math.min(
-    100,
-    Math.round((stepElapsed / currentStep.durationSec) * 100)
-  );
+  const stepProgress = Math.min(1, stepElapsed / currentStep.durationSec);
   const isCurrentDone = completedStepIds.includes(currentStep.id);
 
-  const handleSelectStep = (idx) => {
-    setIsPlaying(false);
-    setCurrentStepIndex(idx);
-  };
+  const handleSelectStep = useCallback(
+    (idx) => {
+      setIsPlaying(false);
+      setCurrentStepIndex(idx);
+    },
+    [setCurrentStepIndex]
+  );
 
-  const handlePrevious = () => {
+  const handlePrevious = useCallback(() => {
     if (currentStepIndex > 0) {
       handleSelectStep(currentStepIndex - 1);
     }
-  };
+  }, [currentStepIndex, handleSelectStep]);
 
-  const handleNext = () => {
+  const handleNext = useCallback(() => {
     markStepCompleted(currentStep.id);
     if (currentStepIndex < steps.length - 1) {
       handleSelectStep(currentStepIndex + 1);
     } else {
       setIsPlaying(false);
     }
-  };
+  }, [currentStep.id, currentStepIndex, handleSelectStep, markStepCompleted, steps.length]);
 
-  const handleReplay = () => {
+  const handleReplay = useCallback(() => {
     setStepElapsed(0);
     setIsPlaying(true);
-  };
+  }, []);
 
-  const handleTogglePlay = () => {
+  const handleTogglePlay = useCallback(() => {
     if (stepElapsed >= currentStep.durationSec) {
       setStepElapsed(0);
     }
     setIsPlaying((prev) => !prev);
-  };
+  }, [currentStep.durationSec, stepElapsed]);
+
+  // Keyboard shortcuts for desktop convenience
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const tag = e.target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        handleTogglePlay();
+      } else if (e.key === 'ArrowLeft') {
+        handlePrevious();
+      } else if (e.key === 'ArrowRight') {
+        handleNext();
+      } else if (e.key.toLowerCase() === 'r') {
+        handleReplay();
+      } else if (e.key.toLowerCase() === 'm') {
+        setIsMirrored((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleNext, handlePrevious, handleReplay, handleTogglePlay, setIsMirrored]);
 
   return (
     <section className="learn-page" aria-labelledby="learn-heading">
@@ -116,10 +136,11 @@ export default function LearnPage() {
       </div>
 
       <div className="learn-layout">
-        {/* Central / Left: 360° AI Figure Stage */}
         <div className="learn-stage-col">
           <MannequinPreview
             posePreset={currentStep.posePreset}
+            motionKeyframes={currentStep.motionKeyframes}
+            stepProgress={stepProgress}
             angle={figureAngle}
             onAngleChange={setFigureAngle}
             isMirrored={isMirrored}
@@ -129,7 +150,6 @@ export default function LearnPage() {
           />
         </div>
 
-        {/* Right: Music-player Step Navigation, Speed, Mirror & Guidance */}
         <div className="learn-controls-col">
           <div className="studio-panel">
             <div className="step-header">
@@ -147,23 +167,51 @@ export default function LearnPage() {
 
             <p className="step-guidance">{currentStep.guidance[experienceLevel]}</p>
 
-            {/* Step Progress Timeline */}
+            {/* Level-specific pedagogical details */}
+            {experienceLevel === 'beginner' && currentStep.subCounts && (
+              <div className="level-breakdown" aria-label="Beginner step-by-step counts">
+                <span className="level-breakdown__label">Step breakdown</span>
+                <ul className="level-breakdown__list">
+                  {currentStep.subCounts.map((cue) => (
+                    <li key={cue}>{cue}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {experienceLevel === 'intermediate' && currentStep.phraseGroup && (
+              <p className="level-note-pill">{currentStep.phraseGroup}</p>
+            )}
+
+            {experienceLevel === 'advanced' && currentStep.advancedAccent && (
+              <p className="level-note-pill">Detail focus: {currentStep.advancedAccent}</p>
+            )}
+
+            {/* Scrubbable Step Timeline */}
             <div className="timeline-block">
               <div className="timeline-block__labels">
                 <span>{formatSeconds(stepElapsed)}</span>
                 <span>{formatSeconds(currentStep.durationSec)}</span>
               </div>
-              <div
-                className="timeline-track"
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={progressPercent}
-                aria-label="Current step playback progress"
-              >
-                <div
-                  className="timeline-track__fill"
-                  style={{ width: `${progressPercent}%` }}
+              <div className="timeline-scrubber-wrap">
+                <div className="timeline-track" aria-hidden="true">
+                  <div
+                    className="timeline-track__fill"
+                    style={{ width: `${Math.round(stepProgress * 100)}%` }}
+                  />
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={currentStep.durationSec}
+                  step={0.05}
+                  value={stepElapsed}
+                  aria-label="Scrub through current step"
+                  className="timeline-scrubber"
+                  onChange={(e) => {
+                    setIsPlaying(false);
+                    setStepElapsed(Number(e.target.value));
+                  }}
                 />
               </div>
             </div>
@@ -204,7 +252,7 @@ export default function LearnPage() {
               </button>
             </div>
 
-            {/* Speed (strictly 0.25x, 0.5x, 1x, 2x) + Mirror Toggle */}
+            {/* Speed (0.25x, 0.5x, 1x, 2x) + Mirror Toggle */}
             <div className="player-modifiers">
               <div className="modifier-group">
                 <span className="modifier-group__label">Playback speed</span>
@@ -271,9 +319,12 @@ export default function LearnPage() {
                 })}
               </div>
             </div>
+
+            <p className="keyboard-hints">
+              Shortcuts: Space (Play/Pause) · ←/→ (Steps) · R (Replay) · M (Mirror)
+            </p>
           </div>
 
-          {/* Next Destinations: Practice & Complete Routine */}
           <div className="studio-actions-card">
             <div className="studio-actions-card__buttons">
               <button
@@ -315,8 +366,8 @@ export default function LearnPage() {
 
             <PlaceholderNotice
               tone="studio"
-              label="Phase 1 UI"
-              detail="Step controls, speed, mirror, and rotation work live using placeholder choreography."
+              label="Phase 2 UI"
+              detail="Timeline scrubbing, interpolated figure motion, level cues, and session persistence are active."
             />
           </div>
         </div>
