@@ -1,0 +1,197 @@
+.experience-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  max-width: 900px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 1rem 0 2rem;
+}
+
+.experience-header {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.experience-source-pill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.36rem 0.9rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-cream-soft);
+  border: 1px solid var(--color-border-warm);
+  font-size: 0.8rem;
+  margin-bottom: 1.25rem;
+}
+
+.experience-source-pill__label {
+  color: var(--color-ink-secondary);
+}
+
+.experience-source-pill__value {
+  font-weight: 600;
+  color: var(--color-olive-deep);
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.experience-source-pill__edit {
+  background: none;
+  border: 0;
+  padding: 0 0.25rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-deep-pink);
+  text-decoration: underline;
+}
+
+.experience-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.95rem, 4.4vw, 2.75rem);
+  font-weight: 600;
+  color: var(--color-ink);
+  line-height: 1.15;
+}
+
+.experience-subtitle {
+  margin: 0.75rem auto 0;
+  max-width: 52ch;
+  font-size: 0.96rem;
+  line-height: 1.55;
+  color: var(--color-ink-secondary);
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+@media (min-width: 768px) {
+  .level-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.2rem;
+  }
+}
+
+.level-card {
+  text-align: left;
+  background-color: var(--color-cream-soft);
+  border: 1.5px solid var(--color-border-warm);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  box-shadow: var(--shadow-card);
+  transition:
+    border-color var(--duration-fast) var(--ease-smooth),
+    background-color var(--duration-fast) var(--ease-smooth),
+    transform var(--duration-fast) var(--ease-smooth),
+    box-shadow var(--duration-fast) var(--ease-smooth);
+}
+
+.level-card:hover {
+  border-color: var(--color-dusty-rose);
+  transform: translateY(-2px);
+}
+
+.level-card.is-selected {
+  border-color: var(--color-deep-pink);
+  background-color: #fdf6ef;
+  box-shadow: 0 12px 28px rgba(169, 79, 112, 0.16);
+}
+
+.level-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.level-card__name {
+  font-family: var(--font-serif);
+  font-size: 1.55rem;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.level-card.is-selected .level-card__name {
+  color: var(--color-deep-pink);
+}
+
+.level-card__radio {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--color-olive);
+  position: relative;
+  flex-shrink: 0;
+}
+
+.level-card.is-selected .level-card__radio {
+  border-color: var(--color-deep-pink);
+  background-color: var(--color-deep-pink);
+}
+
+.level-card.is-selected .level-card__radio::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background-color: var(--color-cream-soft);
+}
+
+.level-card__summary {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--color-ink);
+}
+
+.level-card__detail {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--color-ink-secondary);
+  flex: 1;
+}
+
+.level-card__speed-tag {
+  align-self: flex-start;
+  margin-top: 0.25rem;
+  padding: 0.24rem 0.65rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.74rem;
+  font-weight: 600;
+  background-color: rgba(135, 149, 104, 0.16);
+  color: var(--color-olive-deep);
+}
+
+.level-card.is-selected .level-card__speed-tag {
+  background-color: rgba(200, 117, 142, 0.18);
+  color: var(--color-deep-pink-hover);
+}
+
+.experience-actions {
+  margin-top: 2rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.experience-footer {
+  margin-top: 1.5rem;
+  display: flex;
+  justify-content: center;
+}

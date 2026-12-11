@@ -1,0 +1,50 @@
+:root {
+  /* Core Botanical Palette */
+  --color-cream: #F1E7D7;
+  --color-cream-soft: #F8F2E8;
+  --color-cream-deep: #E4D4BD;
+
+  --color-dusty-rose: #C8758E;
+  --color-deep-pink: #A94F70;
+  --color-deep-pink-hover: #8E3D5B;
+  --color-muted-blush: #E5A6B5;
+
+  --color-sage: #879568;
+  --color-olive: #526746;
+  --color-olive-deep: #3D4E34;
+
+  /* Typography & Ink */
+  --color-ink: #2B2024;
+  --color-ink-secondary: #5A494F;
+  --color-border-warm: rgba(82, 103, 70, 0.24);
+  --color-border-rose: rgba(169, 79, 112, 0.28);
+
+  /* Studio Learning Surface (Pages 3, 4, 5) */
+  --color-studio-bg: #1B1918;
+  --color-studio-surface: #24211F;
+  --color-studio-elevated: #2F2B28;
+  --color-studio-border: rgba(241, 231, 215, 0.14);
+  --color-studio-text: #F1E7D7;
+  --color-studio-muted: #C9B9AA;
+  --color-figure-sculpt: #C83E35;
+
+  /* Fonts */
+  --font-display: 'Elsie Swash Caps', 'Cormorant Garamond', Georgia, serif;
+  --font-serif: 'Cormorant Garamond', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Radii & Shadows */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+
+  --shadow-soft: 0 12px 32px rgba(43, 32, 36, 0.08);
+  --shadow-card: 0 6px 20px rgba(43, 32, 36, 0.06);
+  --shadow-studio: 0 18px 48px rgba(0, 0, 0, 0.35);
+
+  /* Transitions */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 180ms;
+  --duration-base: 260ms;
+}

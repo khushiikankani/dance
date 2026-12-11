@@ -1,0 +1,104 @@
+.routine-locked {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 0;
+}
+
+.routine-locked__card {
+  max-width: 520px;
+  width: 100%;
+  background-color: var(--color-studio-surface);
+  border: 1px solid var(--color-studio-border);
+  border-radius: var(--radius-lg);
+  padding: 2rem 1.5rem;
+  text-align: center;
+  box-shadow: var(--shadow-studio);
+}
+
+.routine-locked__title {
+  margin: 0.55rem 0 0.75rem;
+  font-family: var(--font-serif);
+  font-size: 1.75rem;
+  color: var(--color-studio-text);
+}
+
+.routine-locked__desc {
+  margin: 0 0 1.5rem;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--color-studio-muted);
+}
+
+.routine-locked__actions {
+  display: flex;
+  justify-content: center;
+}
+
+.routine-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.routine-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.35rem;
+  align-items: start;
+}
+
+@media (min-width: 920px) {
+  .routine-layout {
+    grid-template-columns: 1.05fr 1fr;
+    gap: 1.75rem;
+  }
+}
+
+.routine-controls-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.routine-now-playing {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--color-studio-muted);
+}
+
+.routine-now-playing strong {
+  color: var(--color-muted-blush);
+}
+
+.routine-segments {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.35rem;
+  margin-top: 0.4rem;
+}
+
+.routine-segment {
+  border: 1px solid var(--color-studio-border);
+  background-color: var(--color-studio-elevated);
+  color: var(--color-studio-muted);
+  border-radius: var(--radius-sm);
+  padding: 0.34rem 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.routine-segment.is-active {
+  background-color: var(--color-deep-pink);
+  border-color: var(--color-deep-pink);
+  color: var(--color-cream-soft);
+}
+
+.revise-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--color-studio-border);
+}

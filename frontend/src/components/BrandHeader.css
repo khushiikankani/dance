@@ -1,0 +1,121 @@
+.brand-header {
+  width: 100%;
+  border-bottom: 1px solid transparent;
+  transition: background-color var(--duration-base) var(--ease-smooth),
+    border-color var(--duration-base) var(--ease-smooth);
+}
+
+.brand-header--editorial {
+  border-bottom-color: rgba(82, 103, 70, 0.16);
+}
+
+.brand-header--studio {
+  border-bottom-color: var(--color-studio-border);
+  background-color: rgba(27, 25, 24, 0.72);
+  backdrop-filter: blur(8px);
+}
+
+.brand-header__inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0.9rem 1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+}
+
+@media (min-width: 768px) {
+  .brand-header__inner {
+    padding: 1rem 2rem;
+  }
+}
+
+.brand-header__logo {
+  background: none;
+  border: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: baseline;
+  color: inherit;
+}
+
+.brand-header__wordmark {
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.brand-header--editorial .brand-header__wordmark {
+  color: var(--color-olive-deep);
+}
+
+.brand-header--studio .brand-header__wordmark {
+  color: var(--color-cream);
+}
+
+.brand-header__nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.18rem;
+  max-width: 100%;
+}
+
+.brand-header__link {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  padding: 0.3rem 0.56rem;
+  font-size: 0.76rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: all var(--duration-fast) var(--ease-smooth);
+}
+
+@media (min-width: 520px) {
+  .brand-header__nav {
+    gap: 0.25rem;
+  }
+
+  .brand-header__link {
+    padding: 0.36rem 0.78rem;
+    font-size: 0.82rem;
+  }
+}
+
+.brand-header--editorial .brand-header__link {
+  color: var(--color-ink-secondary);
+}
+
+.brand-header--editorial .brand-header__link:hover {
+  color: var(--color-deep-pink);
+  background-color: rgba(200, 117, 142, 0.12);
+}
+
+.brand-header--editorial .brand-header__link.is-active {
+  color: var(--color-cream-soft);
+  background-color: var(--color-deep-pink);
+}
+
+.brand-header--studio .brand-header__link {
+  color: var(--color-studio-muted);
+}
+
+.brand-header--studio .brand-header__link:hover {
+  color: var(--color-studio-text);
+  background-color: rgba(241, 231, 215, 0.08);
+}
+
+.brand-header--studio .brand-header__link.is-active {
+  color: var(--color-studio-bg);
+  background-color: var(--color-muted-blush);
+  font-weight: 600;
+}
+
+.brand-header__link.is-locked {
+  opacity: 0.52;
+}
