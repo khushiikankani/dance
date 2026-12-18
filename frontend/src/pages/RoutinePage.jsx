@@ -274,8 +274,8 @@ export default function RoutinePage() {
 
           <PlaceholderNotice
             tone="studio"
-            label="Phase 2 UI"
-            detail="Continuous timeline scrubbing and interpolated figure transitions are active; 3D skeletal retargeting connects in Phases 3–4."
+            label="Phase 3 UI"
+            detail="Continuous 3D mannequin playback and scrubbing are active; AI pose extraction connects in Phase 4."
           />
         </div>
       </div>

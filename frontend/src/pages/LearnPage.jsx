@@ -366,8 +366,8 @@ export default function LearnPage() {
 
             <PlaceholderNotice
               tone="studio"
-              label="Phase 2 UI"
-              detail="Timeline scrubbing, interpolated figure motion, level cues, and session persistence are active."
+              label="Phase 3 UI"
+              detail="Interactive 3D mannequin, 360° orbit, mirror, speed, and scrubbing are active; AI pose extraction connects in Phase 4."
             />
           </div>
         </div>

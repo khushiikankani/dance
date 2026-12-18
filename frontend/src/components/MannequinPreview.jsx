@@ -1,68 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { applyMannequinPose } from './mannequin/applyMannequinPose';
+import { createMannequinRig } from './mannequin/createMannequinRig';
 import './MannequinPreview.css';
-
-const POSE_TRANSFORMS = {
-  opening: {
-    torsoRotate: -4,
-    leftArmRotate: 14,
-    rightArmRotate: -16,
-    leftLegRotate: 4,
-    rightLegRotate: -10,
-  },
-  'cross-sweep': {
-    torsoRotate: 6,
-    leftArmRotate: 22,
-    rightArmRotate: -74,
-    leftLegRotate: -6,
-    rightLegRotate: 18,
-  },
-  'pivot-reach': {
-    torsoRotate: -8,
-    leftArmRotate: -136,
-    rightArmRotate: 24,
-    leftLegRotate: 10,
-    rightLegRotate: -14,
-  },
-  'low-extension': {
-    torsoRotate: 5,
-    leftArmRotate: 42,
-    rightArmRotate: -46,
-    leftLegRotate: 16,
-    rightLegRotate: -36,
-  },
-  'finish-hold': {
-    torsoRotate: 0,
-    leftArmRotate: 10,
-    rightArmRotate: -10,
-    leftLegRotate: 2,
-    rightLegRotate: -2,
-  },
-};
-
-function lerp(a, b, t) {
-  return a + (b - a) * t;
-}
-
-function interpolatePose(motionKeyframes, progress, fallbackPreset) {
-  if (!motionKeyframes || typeof progress !== 'number') {
-    return POSE_TRANSFORMS[fallbackPreset] || POSE_TRANSFORMS.opening;
-  }
-
-  const clamped = Math.max(0, Math.min(1, progress));
-  const { start, mid, end } = motionKeyframes;
-
-  const from = clamped <= 0.5 ? start : mid;
-  const to = clamped <= 0.5 ? mid : end;
-  const localT = clamped <= 0.5 ? clamped * 2 : (clamped - 0.5) * 2;
-
-  return {
-    torsoRotate: lerp(from.torsoRotate, to.torsoRotate, localT),
-    leftArmRotate: lerp(from.leftArmRotate, to.leftArmRotate, localT),
-    rightArmRotate: lerp(from.rightArmRotate, to.rightArmRotate, localT),
-    leftLegRotate: lerp(from.leftLegRotate, to.leftLegRotate, localT),
-    rightLegRotate: lerp(from.rightLegRotate, to.rightLegRotate, localT),
-  };
-}
 
 function getAngleLabel(angle) {
   const norm = ((angle % 360) + 360) % 360;
@@ -72,49 +13,243 @@ function getAngleLabel(angle) {
   return `Side · ${norm}°`;
 }
 
+function normalizeDeg(rad) {
+  const deg = Math.round(((rad * 180) / Math.PI) % 360);
+  return ((deg % 360) + 360) % 360;
+}
+
 export default function MannequinPreview({
   posePreset = 'opening',
   motionKeyframes = null,
-  stepProgress = null,
+  stepProgress = 0.5,
   angle = 0,
   onAngleChange,
   isMirrored = false,
   isPlaying = false,
   playbackSpeed = 1,
   highlightJoint = null,
-  caption = 'Drag to rotate figure 360°',
+  caption = 'Drag or swipe to rotate 360°',
 }) {
-  const dragStartRef = useRef(null);
-  const [isDragging, setIsDragging] = useState(false);
+  const mountRef = useRef(null);
+  const rigRef = useRef(null);
+  const controlsRef = useRef(null);
+  const cameraRef = useRef(null);
+  const rendererRef = useRef(null);
+  const sceneRef = useRef(null);
+  const isSyncingFromControlsRef = useRef(false);
+  const onAngleChangeRef = useRef(onAngleChange);
 
-  const pose = interpolatePose(motionKeyframes, stepProgress, posePreset);
+  const [webglError, setWebglError] = useState(false);
+
+  useEffect(() => {
+    onAngleChangeRef.current = onAngleChange;
+  }, [onAngleChange]);
+
   const normAngle = ((angle % 360) + 360) % 360;
-  const radians = (normAngle * Math.PI) / 180;
-  const cosine = Math.cos(radians);
-  const depthScaleX = Math.max(0.42, Math.abs(cosine));
-  const isBackView = normAngle > 90 && normAngle < 270;
 
-  const handlePointerDown = (e) => {
-    if (!onAngleChange) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    dragStartRef.current = { x: e.clientX, initialAngle: angle };
-    setIsDragging(true);
-  };
+  // Initialize Three.js WebGL scene, lighting, studio floor, 3D mannequin & OrbitControls
+  useEffect(() => {
+    const container = mountRef.current;
+    if (!container) return undefined;
 
-  const handlePointerMove = (e) => {
-    if (!dragStartRef.current || !onAngleChange) return;
-    const deltaX = e.clientX - dragStartRef.current.x;
-    const nextAngle = (((dragStartRef.current.initialAngle + deltaX * 0.8) % 360) + 360) % 360;
-    onAngleChange(Math.round(nextAngle));
-  };
+    let renderer;
+    let animationFrameId = 0;
+    let resizeObserver;
 
-  const handlePointerUp = () => {
-    dragStartRef.current = null;
-    setIsDragging(false);
-  };
+    try {
+      const width = container.clientWidth || 420;
+      const height = container.clientHeight || 380;
 
-  const mirrorScale = isMirrored ? -1 : 1;
-  const pulseDuration = `${Math.max(0.6, 1.8 / playbackSpeed)}s`;
+      const scene = new THREE.Scene();
+      sceneRef.current = scene;
+
+      const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 40);
+      camera.position.set(0, 1.32, 3.35);
+      cameraRef.current = camera;
+
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance',
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(width, height);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      rendererRef.current = renderer;
+
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
+
+      // Studio Lighting (Warm key + cool-sage rim + soft hemisphere fill)
+      const hemiLight = new THREE.HemisphereLight('#F8F2E8', '#24211F', 1.15);
+      scene.add(hemiLight);
+
+      const keyLight = new THREE.DirectionalLight('#FFF3E6', 1.85);
+      keyLight.position.set(2.4, 3.8, 3.2);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.width = 1024;
+      keyLight.shadow.mapSize.height = 1024;
+      keyLight.shadow.camera.near = 0.5;
+      keyLight.shadow.camera.far = 12;
+      keyLight.shadow.camera.left = -1.6;
+      keyLight.shadow.camera.right = 1.6;
+      keyLight.shadow.camera.top = 2.2;
+      keyLight.shadow.camera.bottom = -1.6;
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight('#E5A6B5', 0.85);
+      rimLight.position.set(-2.5, 2.2, -2.6);
+      scene.add(rimLight);
+
+      // Studio floor disc + subtle orbital guide ring
+      const floorGeo = new THREE.CircleGeometry(1.15, 48);
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: '#201D1B',
+        roughness: 0.92,
+        metalness: 0.05,
+      });
+      const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+      floorMesh.rotation.x = -Math.PI / 2;
+      floorMesh.receiveShadow = true;
+      scene.add(floorMesh);
+
+      const ringGeo = new THREE.RingGeometry(0.84, 0.865, 64);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: '#E5A6B5',
+        transparent: true,
+        opacity: 0.28,
+        side: THREE.DoubleSide,
+      });
+      const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+      ringMesh.rotation.x = -Math.PI / 2;
+      ringMesh.position.y = 0.002;
+      scene.add(ringMesh);
+
+      // Neutral 3D Dance Mannequin
+      const rig = createMannequinRig();
+      rigRef.current = rig;
+      scene.add(rig.root);
+
+      // Apply initial pose immediately
+      applyMannequinPose(rig, {
+        posePreset,
+        motionKeyframes,
+        stepProgress,
+        isMirrored,
+        highlightJoint,
+      });
+
+      // 360° OrbitControls (desktop mouse + mobile touch)
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.set(0, 0.92, 0);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.enablePan = false;
+      controls.minDistance = 2.3;
+      controls.maxDistance = 4.9;
+      controls.minPolarAngle = 0.45;
+      controls.maxPolarAngle = Math.PI * 0.52;
+      controls.update();
+      controlsRef.current = controls;
+
+      const handleControlsChange = () => {
+        if (!onAngleChangeRef.current) return;
+        const currentDeg = normalizeDeg(controls.getAzimuthalAngle());
+        isSyncingFromControlsRef.current = true;
+        onAngleChangeRef.current(currentDeg);
+        requestAnimationFrame(() => {
+          isSyncingFromControlsRef.current = false;
+        });
+      };
+
+      controls.addEventListener('change', handleControlsChange);
+
+      const handleResize = () => {
+        if (!container || !rendererRef.current || !cameraRef.current) return;
+        const nextW = container.clientWidth || 420;
+        const nextH = container.clientHeight || 380;
+        cameraRef.current.aspect = nextW / nextH;
+        cameraRef.current.updateProjectionMatrix();
+        rendererRef.current.setSize(nextW, nextH);
+      };
+
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(handleResize);
+        resizeObserver.observe(container);
+      } else {
+        window.addEventListener('resize', handleResize);
+      }
+
+      const animate = () => {
+        animationFrameId = requestAnimationFrame(animate);
+        controls.update();
+        renderer.render(scene, camera);
+      };
+      animate();
+
+      return () => {
+        cancelAnimationFrame(animationFrameId);
+        controls.removeEventListener('change', handleControlsChange);
+        controls.dispose();
+        if (resizeObserver) {
+          resizeObserver.disconnect();
+        } else {
+          window.removeEventListener('resize', handleResize);
+        }
+        floorGeo.dispose();
+        floorMat.dispose();
+        ringGeo.dispose();
+        ringMat.dispose();
+        rig.dispose();
+        renderer.dispose();
+        if (renderer.domElement.parentNode === container) {
+          container.removeChild(renderer.domElement);
+        }
+      };
+    } catch {
+      setWebglError(true);
+      return undefined;
+    }
+  }, []);
+
+  // Update mannequin pose immediately whenever choreography props change
+  useEffect(() => {
+    if (!rigRef.current) return;
+    applyMannequinPose(rigRef.current, {
+      posePreset,
+      motionKeyframes,
+      stepProgress,
+      isMirrored,
+      highlightJoint,
+    });
+  }, [posePreset, motionKeyframes, stepProgress, isMirrored, highlightJoint]);
+
+  // Sync camera azimuth when user clicks Front / Side L / Back / Side R presets
+  useEffect(() => {
+    if (isSyncingFromControlsRef.current) return;
+    const camera = cameraRef.current;
+    const controls = controlsRef.current;
+    if (!camera || !controls) return;
+
+    const currentDeg = normalizeDeg(controls.getAzimuthalAngle());
+    const diff = Math.abs(((normAngle - currentDeg + 540) % 360) - 180);
+    if (diff < 2) return;
+
+    const offset = camera.position.clone().sub(controls.target);
+    const radius = offset.length() || 3.35;
+    const polar = Math.acos(Math.max(-1, Math.min(1, offset.y / radius)));
+    const azimuth = (normAngle * Math.PI) / 180;
+
+    camera.position.set(
+      controls.target.x + radius * Math.sin(polar) * Math.sin(azimuth),
+      controls.target.y + radius * Math.cos(polar),
+      controls.target.z + radius * Math.sin(polar) * Math.cos(azimuth)
+    );
+    controls.update();
+  }, [normAngle]);
 
   return (
     <div className="mannequin-stage">
@@ -128,6 +263,9 @@ export default function MannequinPreview({
         <div className="mannequin-stage__meta">
           <span className="mannequin-stage__angle-pill">{getAngleLabel(normAngle)}</span>
           {isMirrored && <span className="mannequin-stage__mirror-pill">Mirrored</span>}
+          {isPlaying && (
+            <span className="mannequin-stage__speed-pill">{playbackSpeed}x</span>
+          )}
         </div>
 
         <div className="direction-indicator direction-indicator--right">
@@ -136,160 +274,35 @@ export default function MannequinPreview({
         </div>
       </div>
 
-      {/* Interactive 360° Drag Surface */}
+      {/* 3D WebGL Canvas Stage */}
       <div
-        className={`mannequin-stage__canvas ${isDragging ? 'is-dragging' : ''} ${
-          isPlaying ? 'is-playing' : ''
-        }`}
-        style={{ '--pulse-duration': pulseDuration }}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
+        className="mannequin-stage__canvas"
         role="img"
-        aria-label={`Neutral dance figure preview in ${posePreset} pose at ${normAngle} degrees${
+        aria-label={`Interactive 3D neutral dance mannequin in ${posePreset} pose at ${normAngle} degrees${
           isMirrored ? ', mirrored' : ''
         }`}
       >
-        <div className="mannequin-stage__floor-ring" aria-hidden="true">
-          <span
-            className="mannequin-stage__orbit-marker"
-            style={{
-              transform: `rotate(${normAngle}deg) translateY(-28px)`,
-            }}
-          />
-        </div>
-
-        <div
-          className="mannequin-figure-wrap"
-          style={{
-            transform: `scaleX(${mirrorScale * depthScaleX})`,
-          }}
-        >
-          <svg
-            viewBox="0 0 220 320"
-            className={`mannequin-svg ${isBackView ? 'is-back-view' : ''}`}
-            aria-hidden="true"
-          >
-            <g
-              className="mannequin-limb"
-              style={{
-                transform: `rotate(${pose.torsoRotate}deg)`,
-                transformOrigin: '110px 175px',
-              }}
-            >
-              <ellipse cx="110" cy="48" rx="18" ry="22" className="mannequin-fill" />
-              <rect x="103" y="67" width="14" height="14" rx="6" className="mannequin-fill" />
-
-              <path
-                d="M78 86 C78 79, 142 79, 142 86 L133 166 C132 175, 88 175, 87 166 Z"
-                className={`mannequin-fill ${
-                  highlightJoint === 'shoulders' || highlightJoint === 'hips' ? 'is-highlighted' : ''
-                }`}
-              />
-              <path d="M110 86 L110 164" className="mannequin-seam" />
-
-              {/* Left Arm */}
-              <g
-                className="mannequin-limb"
-                style={{
-                  transform: `rotate(${pose.leftArmRotate}deg)`,
-                  transformOrigin: '78px 90px',
-                }}
-              >
-                <path
-                  d="M78 86 C68 88, 61 124, 59 156 C58 164, 68 166, 72 157 L83 98 Z"
-                  className={`mannequin-fill ${
-                    highlightJoint === 'left-arm' ? 'is-highlighted' : ''
-                  }`}
-                />
-                <circle
-                  cx="65"
-                  cy="158"
-                  r="7"
-                  className={`mannequin-joint ${
-                    highlightJoint === 'left-arm' ? 'is-highlighted-ring' : ''
-                  }`}
-                />
-              </g>
-
-              {/* Right Arm */}
-              <g
-                className="mannequin-limb"
-                style={{
-                  transform: `rotate(${pose.rightArmRotate}deg)`,
-                  transformOrigin: '142px 90px',
-                }}
-              >
-                <path
-                  d="M142 86 C152 88, 159 124, 161 156 C162 164, 152 166, 148 157 L137 98 Z"
-                  className={`mannequin-fill ${
-                    highlightJoint === 'right-arm' ? 'is-highlighted' : ''
-                  }`}
-                />
-                <circle
-                  cx="155"
-                  cy="158"
-                  r="7"
-                  className={`mannequin-joint ${
-                    highlightJoint === 'right-arm' ? 'is-highlighted-ring' : ''
-                  }`}
-                />
-              </g>
-            </g>
-
-            {/* Left Leg */}
-            <g
-              className="mannequin-limb"
-              style={{
-                transform: `rotate(${pose.leftLegRotate}deg)`,
-                transformOrigin: '95px 170px',
-              }}
-            >
-              <path
-                d="M87 168 L107 168 L102 282 C101 290, 88 290, 87 282 Z"
-                className={`mannequin-fill ${highlightJoint === 'knees' ? 'is-highlighted' : ''}`}
-              />
-              <ellipse cx="93" cy="288" rx="11" ry="6" className="mannequin-fill" />
-            </g>
-
-            {/* Right Leg */}
-            <g
-              className="mannequin-limb"
-              style={{
-                transform: `rotate(${pose.rightLegRotate}deg)`,
-                transformOrigin: '125px 170px',
-              }}
-            >
-              <path
-                d="M113 168 L133 168 L133 282 C133 290, 119 290, 118 282 Z"
-                className={`mannequin-fill ${
-                  highlightJoint === 'knees' || highlightJoint === 'right-foot'
-                    ? 'is-highlighted'
-                    : ''
-                }`}
-              />
-              <ellipse
-                cx="127"
-                cy="288"
-                rx="11"
-                ry="6"
-                className={`mannequin-fill ${
-                  highlightJoint === 'right-foot' ? 'is-highlighted' : ''
-                }`}
-              />
-            </g>
-          </svg>
-        </div>
+        {webglError ? (
+          <div className="mannequin-webgl-fallback">
+            <p className="mannequin-webgl-fallback__title">3D Preview Unavailable</p>
+            <p className="mannequin-webgl-fallback__desc">
+              WebGL hardware rendering could not initialize in this browser context. Please enable
+              WebGL or try a modern browser to view the 3D mannequin.
+            </p>
+          </div>
+        ) : (
+          <div ref={mountRef} className="mannequin-webgl-mount" />
+        )}
 
         <div className="mannequin-stage__hint">
           <span>{caption}</span>
           <span className="mannequin-stage__placeholder-tag">
-            Phase 2 figure preview · 3D Three.js model in Phase 3
+            Three.js 3D Mannequin · Placeholder choreography
           </span>
         </div>
       </div>
 
+      {/* Quick Viewing Angle Presets */}
       {onAngleChange && (
         <div className="mannequin-stage__angles" role="group" aria-label="Quick viewing angles">
           {[
@@ -302,7 +315,7 @@ export default function MannequinPreview({
               key={preset.label}
               type="button"
               className={`mannequin-angle-btn ${
-                Math.abs(normAngle - preset.deg) < 20 ? 'is-active' : ''
+                Math.abs(((normAngle - preset.deg + 540) % 360) - 180) < 20 ? 'is-active' : ''
               }`}
               onClick={() => onAngleChange(preset.deg)}
             >

@@ -129,7 +129,7 @@ export default function HomePage() {
           Shall We Dance?
         </h1>
         <p className="home-card__subtitle">
-          Break any routine into clear, rotatable 3D steps and learn at your own pace.
+          Break any routine into clear, guided steps and learn at your own pace.
         </p>
 
         {/* Option 1: Paste a video link */}

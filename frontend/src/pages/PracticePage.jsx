@@ -281,6 +281,8 @@ export default function PracticePage() {
         <div className="practice-reference-col">
           <MannequinPreview
             posePreset={activeReferenceStep.posePreset}
+            motionKeyframes={activeReferenceStep.motionKeyframes}
+            stepProgress={0.85}
             angle={figureAngle}
             onAngleChange={setFigureAngle}
             isMirrored={isMirrored}
